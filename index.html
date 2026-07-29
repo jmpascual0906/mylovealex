@@ -1,0 +1,794 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Ledger & Jar — Money Tracker</title>
+
+<!-- iOS home-screen app behavior -->
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Ledger & Jar">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#FBF7F4">
+<link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%232B2130'/%3E%3Cpath d='M28 34 L28 78 Q28 86 36 86 L64 86 Q72 86 72 78 L72 34 Z' fill='none' stroke='%23F3E7C9' stroke-width='4'/%3E%3Crect x='24' y='24' width='52' height='10' rx='3' fill='%23F3E7C9'/%3E%3Crect x='35' y='16' width='30' height='9' rx='3' fill='%23B8891F'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600;9..144,700&family=Work+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --base: #FBF7F4;
+    --base-2: #F3ECE6;
+    --ink: #2B2130;
+    --ink-soft: #8C7B8B;
+    --rose: #C9184A;
+    --rose-soft: #F7DCE3;
+    --forest: #2D6A4F;
+    --forest-soft: #DCEBE3;
+    --gold: #B8891F;
+    --gold-soft: #F3E7C9;
+    --line: #E4D9D0;
+    --radius: 14px;
+    --shadow: 0 1px 2px rgba(43,33,48,0.05), 0 8px 24px rgba(43,33,48,0.06);
+  }
+  *{ box-sizing: border-box; }
+  html,body{ margin:0; padding:0; }
+  body{
+    background: var(--base);
+    color: var(--ink);
+    font-family: 'Work Sans', sans-serif;
+    -webkit-font-smoothing: antialiased;
+    min-height: 100vh;
+    padding-bottom: 60px;
+  }
+  .wrap{ max-width: 960px; margin: 0 auto; padding: 28px 20px 0; }
+
+  /* ---------- Header ---------- */
+  header{
+    display:flex; align-items:flex-end; justify-content:space-between;
+    flex-wrap: wrap; gap: 14px;
+    border-bottom: 1px solid var(--line);
+    padding-bottom: 18px; margin-bottom: 24px;
+  }
+  .brand-mark{ display:flex; align-items:baseline; gap:10px; }
+  .brand-mark .eyebrow{
+    font-family:'JetBrains Mono', monospace; font-size:11px; letter-spacing:0.14em;
+    text-transform:uppercase; color:var(--ink-soft);
+  }
+  h1{
+    font-family:'Fraunces', serif; font-weight:600; font-size: 32px;
+    margin: 2px 0 0; letter-spacing: -0.01em;
+  }
+  .header-right{ display:flex; align-items:center; gap:10px; }
+  .currency-select{
+    font-family:'JetBrains Mono', monospace; font-size:13px; border:1px solid var(--line);
+    background: white; color: var(--ink); padding:8px 10px; border-radius:8px; cursor:pointer;
+  }
+  button, select, input{ font-family: inherit; }
+  .icon-btn{
+    border:1px solid var(--line); background:white; color:var(--ink-soft);
+    width:36px; height:36px; border-radius:8px; display:flex; align-items:center; justify-content:center;
+    cursor:pointer; transition: all .15s ease;
+  }
+  .icon-btn:hover{ border-color: var(--ink-soft); color: var(--ink); }
+
+  /* ---------- Summary cards ---------- */
+  .summary-row{
+    display:grid; grid-template-columns: repeat(3,1fr); gap:14px; margin-bottom: 24px;
+  }
+  .card{
+    background: white; border:1px solid var(--line); border-radius: var(--radius);
+    padding: 18px 20px; box-shadow: var(--shadow);
+  }
+  .card .label{
+    font-family:'JetBrains Mono', monospace; font-size: 11px; letter-spacing:0.08em;
+    text-transform: uppercase; color: var(--ink-soft); margin-bottom:8px; display:block;
+  }
+  .card .value{
+    font-family:'JetBrains Mono', monospace; font-size: 26px; font-weight:700;
+    font-variant-numeric: tabular-nums;
+  }
+  .card.balance .value{ color: var(--ink); }
+  .card.income .value{ color: var(--forest); }
+  .card.expense .value{ color: var(--rose); }
+
+  /* ---------- Two column layout ---------- */
+  .grid{ display:grid; grid-template-columns: 300px 1fr; gap: 20px; align-items:start; }
+  @media (max-width: 760px){ .grid{ grid-template-columns: 1fr; } .summary-row{ grid-template-columns: 1fr 1fr; } }
+
+  /* ---------- Savings jar ---------- */
+  .jar-card{
+    background: white; border:1px solid var(--line); border-radius: var(--radius);
+    padding: 20px; box-shadow: var(--shadow);
+  }
+  .jar-card h2{
+    font-family:'Fraunces', serif; font-size:18px; font-weight:600; margin:0 0 4px;
+  }
+  .jar-sub{ font-size:12px; color:var(--ink-soft); margin-bottom:14px; }
+  .jar-visual{ display:flex; justify-content:center; margin: 8px 0 14px; }
+  .jar-stats{ text-align:center; margin-bottom: 14px; }
+  .jar-stats .amt{ font-family:'JetBrains Mono', monospace; font-size:20px; font-weight:700; }
+  .jar-stats .goal{ font-size:12px; color:var(--ink-soft); }
+  .jar-progress-pct{ font-family:'JetBrains Mono', monospace; font-size:12px; color:var(--gold); font-weight:700;}
+  .jar-actions{ display:flex; gap:8px; }
+  .jar-actions button{ flex:1; }
+  .goal-edit{
+    display:none; margin-top:14px; padding-top:14px; border-top:1px dashed var(--line);
+  }
+  .goal-edit.open{ display:block; }
+  .goal-edit label{ font-size:11px; color:var(--ink-soft); text-transform:uppercase; letter-spacing:0.06em; font-family:'JetBrains Mono',monospace; }
+  .goal-edit input{
+    width:100%; padding:9px 10px; border:1px solid var(--line); border-radius:8px; margin: 6px 0 10px; font-size:14px;
+  }
+
+  /* ---------- Buttons ---------- */
+  .btn{
+    border:none; border-radius:9px; padding:10px 14px; font-size:13px; font-weight:600;
+    cursor:pointer; transition: transform .1s ease, opacity .15s ease;
+  }
+  .btn:active{ transform: scale(0.97); }
+  .btn-ghost{ background: var(--base-2); color: var(--ink); }
+  .btn-ghost:hover{ background: var(--line); }
+  .btn-rose{ background: var(--rose); color: white; }
+  .btn-rose:hover{ opacity:0.9; }
+  .btn-forest{ background: var(--forest); color: white; }
+  .btn-forest:hover{ opacity:0.9; }
+  .btn-gold{ background: var(--gold); color: white; }
+  .btn-gold:hover{ opacity:0.9; }
+  .btn-block{ width:100%; }
+  .btn-sm{ padding: 6px 10px; font-size:12px; }
+
+  /* ---------- Add transaction ---------- */
+  .add-card{
+    background: white; border:1px solid var(--line); border-radius: var(--radius);
+    padding: 20px; box-shadow: var(--shadow); margin-bottom: 20px;
+  }
+  .type-toggle{ display:flex; gap:8px; margin-bottom:16px; }
+  .type-toggle button{
+    flex:1; padding:10px; border-radius:9px; border:1px solid var(--line); background:white;
+    font-weight:600; font-size:13px; cursor:pointer; color: var(--ink-soft);
+  }
+  .type-toggle button.active[data-type="income"]{ background: var(--forest-soft); color: var(--forest); border-color: var(--forest); }
+  .type-toggle button.active[data-type="expense"]{ background: var(--rose-soft); color: var(--rose); border-color: var(--rose); }
+  .form-row{ display:grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; }
+  .form-row.full{ grid-template-columns: 1fr; }
+  .form-row label{
+    font-size:10px; text-transform:uppercase; letter-spacing:0.06em; color:var(--ink-soft);
+    font-family:'JetBrains Mono', monospace; display:block; margin-bottom:4px;
+  }
+  .form-row input, .form-row select{
+    width:100%; padding:10px 11px; border:1px solid var(--line); border-radius:8px; font-size:14px; background:var(--base);
+  }
+  .form-row input:focus, .form-row select:focus{ outline: 2px solid var(--gold); outline-offset:1px; }
+
+  /* ---------- Ledger / transactions ---------- */
+  .ledger-card{
+    background: white; border:1px solid var(--line); border-radius: var(--radius);
+    box-shadow: var(--shadow); overflow:hidden;
+  }
+  .ledger-head{
+    display:flex; align-items:center; justify-content:space-between; padding: 16px 20px;
+    border-bottom:1px solid var(--line);
+  }
+  .ledger-head h2{ font-family:'Fraunces', serif; font-size:18px; font-weight:600; margin:0; }
+  .month-nav{ display:flex; align-items:center; gap:8px; font-family:'JetBrains Mono', monospace; font-size:13px; }
+  .month-nav button{ background:none; border:none; cursor:pointer; color:var(--ink-soft); font-size:16px; padding:2px 6px;}
+  .month-nav button:hover{ color:var(--ink); }
+  .ledger-body{ position:relative; padding-left: 6px; }
+  .ledger-body::before{
+    content:''; position:absolute; left: 28px; top:0; bottom:0; width:1px; background: var(--line);
+  }
+  .entry{
+    display:flex; align-items:center; gap:14px; padding: 13px 20px 13px 0; position:relative;
+    border-bottom: 1px solid var(--base-2);
+  }
+  .entry:last-child{ border-bottom:none; }
+  .entry-dot{
+    width:9px; height:9px; border-radius:50%; margin-left: 23px; flex-shrink:0; z-index:1;
+  }
+  .entry-dot.income{ background: var(--forest); }
+  .entry-dot.expense{ background: var(--rose); }
+  .entry-main{ flex:1; min-width:0; }
+  .entry-label{ font-size:14px; font-weight:600; }
+  .entry-meta{ font-size:11.5px; color: var(--ink-soft); margin-top:2px; }
+  .entry-amt{ font-family:'JetBrains Mono', monospace; font-weight:700; font-size:14.5px; white-space:nowrap; }
+  .entry-amt.income{ color: var(--forest); }
+  .entry-amt.expense{ color: var(--rose); }
+  .entry-del{
+    background:none; border:none; color: var(--ink-soft); cursor:pointer; font-size:16px; padding:4px 8px;
+    opacity:0; transition:opacity .15s ease;
+  }
+  .entry:hover .entry-del{ opacity:1; }
+  .entry-del:hover{ color: var(--rose); }
+  .empty-state{ padding: 40px 20px; text-align:center; color: var(--ink-soft); }
+  .empty-state .big{ font-family:'Fraunces', serif; font-size:16px; color: var(--ink); margin-bottom:4px; }
+
+  /* ---------- Footer / backup ---------- */
+  .footer-row{
+    display:flex; justify-content:space-between; align-items:center; margin-top:18px;
+    font-size:12px; color:var(--ink-soft); flex-wrap:wrap; gap:10px;
+  }
+  .footer-row .actions{ display:flex; gap:8px; }
+  .link-btn{
+    background:none; border:none; color: var(--ink-soft); text-decoration:underline; cursor:pointer; font-size:12px;
+    font-family:inherit; padding:0;
+  }
+  .link-btn:hover{ color: var(--ink); }
+
+  /* ---------- Toast ---------- */
+  #toast{
+    position:fixed; bottom:24px; left:50%; transform:translateX(-50%) translateY(20px);
+    background: var(--ink); color: white; padding:10px 18px; border-radius:8px; font-size:13px;
+    opacity:0; pointer-events:none; transition: all .25s ease; z-index:99;
+  }
+  #toast.show{ opacity:1; transform:translateX(-50%) translateY(0); }
+
+  @media (prefers-reduced-motion: reduce){
+    *{ transition:none !important; }
+  }
+
+  /* ---------- Lock screen ---------- */
+  #lockScreen{
+    position:fixed; inset:0; background: var(--ink); z-index: 200;
+    display:flex; align-items:center; justify-content:center; flex-direction:column;
+    padding: 24px;
+  }
+  #lockScreen.hidden{ display:none; }
+  .lock-box{ width:100%; max-width: 300px; text-align:center; }
+  .lock-icon{ margin-bottom: 18px; }
+  .lock-title{ font-family:'Fraunces', serif; font-size:22px; color: var(--base); margin-bottom:6px; }
+  .lock-sub{ font-size:13px; color: #B8ACC0; margin-bottom: 22px; }
+  #pinInput{
+    width:100%; text-align:center; letter-spacing: 10px; font-family:'JetBrains Mono', monospace;
+    font-size: 22px; padding: 14px; border-radius:10px; border:1px solid #4a3f54; background:#3a2f43;
+    color: var(--base); margin-bottom: 14px;
+  }
+  #pinInput:focus{ outline: 2px solid var(--gold); }
+  #pinError{ color: #E88; font-size:12px; min-height:16px; margin-bottom: 10px; }
+  .lock-forgot{ margin-top: 18px; }
+  .lock-forgot button{ background:none; border:none; color:#8C7B8B; text-decoration:underline; font-size:12px; cursor:pointer; }
+  .lock-forgot button:hover{ color: var(--base); }
+</style>
+</head>
+<body>
+
+<div id="lockScreen">
+  <div class="lock-box">
+    <div class="lock-icon">
+      <svg width="46" height="46" viewBox="0 0 24 24" fill="none">
+        <rect x="4" y="10" width="16" height="10" rx="2" stroke="#F3E7C9" stroke-width="1.6"/>
+        <path d="M7 10V7a5 5 0 0 1 10 0v3" stroke="#F3E7C9" stroke-width="1.6"/>
+      </svg>
+    </div>
+    <div class="lock-title" id="lockTitle">Create a PIN</div>
+    <div class="lock-sub" id="lockSub">Set a 4+ digit PIN so only you can open this</div>
+    <input type="password" inputmode="numeric" pattern="[0-9]*" id="pinInput" maxlength="8" placeholder="••••" autocomplete="off">
+    <div id="pinError"></div>
+    <button class="btn btn-gold btn-block" id="pinSubmit">Set PIN</button>
+    <div class="lock-forgot" id="forgotWrap" style="display:none;">
+      <button id="forgotBtn">Forgot PIN? Reset app</button>
+    </div>
+  </div>
+</div>
+
+<div class="wrap">
+
+  <header>
+    <div class="brand-mark">
+      <div>
+        <span class="eyebrow">Personal ledger</span>
+        <h1>Ledger &amp; Jar</h1>
+      </div>
+    </div>
+    <div class="header-right">
+      <select class="currency-select" id="currencySelect" title="Currency">
+        <option value="₱">₱ PHP</option>
+        <option value="$">$ USD</option>
+        <option value="€">€ EUR</option>
+        <option value="£">£ GBP</option>
+        <option value="¥">¥ JPY</option>
+      </select>
+      <button class="icon-btn" id="exportBtn" title="Backup data">⭳</button>
+      <button class="icon-btn" id="importBtn" title="Restore data">⭱</button>
+      <input type="file" id="importFile" accept=".json" style="display:none">
+    </div>
+  </header>
+
+  <div class="summary-row">
+    <div class="card balance">
+      <span class="label">Balance on hand</span>
+      <div class="value" id="balanceValue">₱0.00</div>
+    </div>
+    <div class="card income">
+      <span class="label">Total received</span>
+      <div class="value" id="incomeValue">₱0.00</div>
+    </div>
+    <div class="card expense">
+      <span class="label">Total spent</span>
+      <div class="value" id="expenseValue">₱0.00</div>
+    </div>
+  </div>
+
+  <div class="grid">
+    <!-- Savings jar -->
+    <div class="jar-card">
+      <h2 id="goalName">Savings jar</h2>
+      <div class="jar-sub">Money set aside, kept separate from spending</div>
+
+      <div class="jar-visual">
+        <svg width="120" height="150" viewBox="0 0 120 150">
+          <defs>
+            <clipPath id="jarClip">
+              <path d="M20 30 L20 130 Q20 142 32 142 L88 142 Q100 142 100 130 L100 30 Z" />
+            </clipPath>
+            <linearGradient id="liquidGrad" x1="0" y1="1" x2="0" y2="0">
+              <stop offset="0%" stop-color="#B8891F"/>
+              <stop offset="100%" stop-color="#E4B94A"/>
+            </linearGradient>
+          </defs>
+          <!-- jar outline -->
+          <path d="M20 30 L20 130 Q20 142 32 142 L88 142 Q100 142 100 130 L100 30 Z"
+                fill="#FBF7F4" stroke="#8C7B8B" stroke-width="2.5"/>
+          <!-- liquid fill, height controlled by JS via id -->
+          <rect id="jarFill" x="20" y="130" width="80" height="0" fill="url(#liquidGrad)" clip-path="url(#jarClip)"/>
+          <!-- jar lid -->
+          <rect x="14" y="18" width="92" height="14" rx="4" fill="#8C7B8B"/>
+          <rect x="30" y="8" width="60" height="12" rx="4" fill="#6b5f70"/>
+        </svg>
+      </div>
+
+      <div class="jar-stats">
+        <div class="amt" id="savedAmt">₱0.00</div>
+        <div class="goal" id="goalAmtText">of ₱0.00 goal</div>
+        <div class="jar-progress-pct" id="jarPct">0%</div>
+      </div>
+
+      <div class="jar-actions">
+        <button class="btn btn-gold" id="addSavingsBtn">+ Add</button>
+        <button class="btn btn-ghost" id="editGoalBtn">Edit goal</button>
+      </div>
+
+      <div class="goal-edit" id="goalEdit">
+        <label>Goal name</label>
+        <input type="text" id="goalNameInput" placeholder="e.g. Emergency fund">
+        <label>Target amount</label>
+        <input type="number" id="goalTargetInput" placeholder="0.00" min="0" step="0.01">
+        <button class="btn btn-forest btn-block" id="saveGoalBtn">Save goal</button>
+      </div>
+    </div>
+
+    <!-- Right column: add + ledger -->
+    <div>
+      <div class="add-card">
+        <div class="type-toggle">
+          <button data-type="income" class="active">+ Money in</button>
+          <button data-type="expense">− Money out</button>
+        </div>
+        <form id="txForm">
+          <div class="form-row">
+            <div>
+              <label id="labelField">Source</label>
+              <input type="text" id="txLabel" placeholder="e.g. Salary" required>
+            </div>
+            <div>
+              <label>Amount</label>
+              <input type="number" id="txAmount" placeholder="0.00" min="0.01" step="0.01" required>
+            </div>
+          </div>
+          <div class="form-row" id="categoryRow" style="display:none;">
+            <div>
+              <label>Category</label>
+              <select id="txCategory">
+                <option>Food</option>
+                <option>Transport</option>
+                <option>Bills</option>
+                <option>Shopping</option>
+                <option>Health</option>
+                <option>Other</option>
+              </select>
+            </div>
+            <div>
+              <label>Date</label>
+              <input type="date" id="txDate">
+            </div>
+          </div>
+          <div class="form-row full" id="dateRowIncome">
+            <div>
+              <label>Date</label>
+              <input type="date" id="txDateIncome">
+            </div>
+          </div>
+          <button type="submit" class="btn btn-forest btn-block" id="submitBtn">Add money in</button>
+        </form>
+      </div>
+
+      <div class="ledger-card">
+        <div class="ledger-head">
+          <h2>History</h2>
+          <div class="month-nav">
+            <button id="prevMonth">‹</button>
+            <span id="monthLabel">This month</span>
+            <button id="nextMonth">›</button>
+          </div>
+        </div>
+        <div class="ledger-body" id="ledgerBody">
+          <!-- entries injected here -->
+        </div>
+      </div>
+
+      <div class="footer-row">
+        <span>Everything is saved on this device only.</span>
+        <div class="actions">
+          <button class="link-btn" id="clearMonthBtn">Clear this month's view</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+(function(){
+  "use strict";
+
+  const STORAGE_KEY = "ledgerAndJar.v1";
+  const today = () => new Date().toISOString().slice(0,10);
+
+  let state = {
+    currency: "₱",
+    transactions: [], // {id, type: 'income'|'expense', label, amount, category, date}
+    goal: { name: "Savings jar", target: 0, saved: 0 },
+    viewMonth: new Date().getMonth(),
+    viewYear: new Date().getFullYear()
+  };
+
+  function load(){
+    try{
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if(raw){
+        const parsed = JSON.parse(raw);
+        state = Object.assign(state, parsed);
+      }
+    }catch(e){ console.error("Could not load saved data", e); }
+  }
+  function save(){
+    try{
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    }catch(e){ console.error("Could not save data", e); }
+  }
+
+  function fmt(n){
+    const num = Number(n) || 0;
+    return state.currency + num.toLocaleString(undefined, {minimumFractionDigits:2, maximumFractionDigits:2});
+  }
+
+  function toast(msg){
+    const t = document.getElementById("toast");
+    t.textContent = msg;
+    t.classList.add("show");
+    clearTimeout(toast._timer);
+    toast._timer = setTimeout(()=> t.classList.remove("show"), 2200);
+  }
+
+  /* ---------- Rendering ---------- */
+  function renderSummary(){
+    const income = state.transactions.filter(t=>t.type==="income").reduce((s,t)=>s+t.amount,0);
+    const expense = state.transactions.filter(t=>t.type==="expense").reduce((s,t)=>s+t.amount,0);
+    const balance = income - expense - state.goal.saved;
+    document.getElementById("balanceValue").textContent = fmt(balance);
+    document.getElementById("incomeValue").textContent = fmt(income);
+    document.getElementById("expenseValue").textContent = fmt(expense);
+  }
+
+  function renderJar(){
+    document.getElementById("goalName").textContent = state.goal.name || "Savings jar";
+    document.getElementById("savedAmt").textContent = fmt(state.goal.saved);
+    document.getElementById("goalAmtText").textContent = state.goal.target > 0
+      ? `of ${fmt(state.goal.target)} goal`
+      : "no goal set yet";
+    const pct = state.goal.target > 0 ? Math.min(100, Math.round((state.goal.saved/state.goal.target)*100)) : 0;
+    document.getElementById("jarPct").textContent = state.goal.target > 0 ? pct + "%" : "";
+    const fillHeight = (pct/100) * 100; // max 100 out of jar body height ~100 (30 to 130)
+    const fillEl = document.getElementById("jarFill");
+    fillEl.setAttribute("height", fillHeight);
+    fillEl.setAttribute("y", 130 - fillHeight);
+
+    document.getElementById("goalNameInput").value = state.goal.name || "";
+    document.getElementById("goalTargetInput").value = state.goal.target || "";
+  }
+
+  function monthLabelText(){
+    const d = new Date(state.viewYear, state.viewMonth, 1);
+    return d.toLocaleString(undefined, {month:"long", year:"numeric"});
+  }
+
+  function renderLedger(){
+    document.getElementById("monthLabel").textContent = monthLabelText();
+    const body = document.getElementById("ledgerBody");
+    const filtered = state.transactions.filter(t=>{
+      const d = new Date(t.date);
+      return d.getMonth() === state.viewMonth && d.getFullYear() === state.viewYear;
+    }).sort((a,b)=> new Date(b.date) - new Date(a.date));
+
+    if(filtered.length === 0){
+      body.innerHTML = `<div class="empty-state"><div class="big">Nothing recorded yet</div>Add money in or an expense to see it show up here.</div>`;
+      return;
+    }
+
+    body.innerHTML = filtered.map(t=>{
+      const dateStr = new Date(t.date).toLocaleDateString(undefined, {month:"short", day:"numeric"});
+      const metaText = t.type === "expense" ? `${t.category} · ${dateStr}` : dateStr;
+      const sign = t.type === "income" ? "+" : "−";
+      return `
+        <div class="entry" data-id="${t.id}">
+          <div class="entry-dot ${t.type}"></div>
+          <div class="entry-main">
+            <div class="entry-label">${escapeHtml(t.label)}</div>
+            <div class="entry-meta">${metaText}</div>
+          </div>
+          <div class="entry-amt ${t.type}">${sign}${fmt(t.amount)}</div>
+          <button class="entry-del" data-del="${t.id}" title="Delete">✕</button>
+        </div>`;
+    }).join("");
+  }
+
+  function escapeHtml(s){
+    return String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  }
+
+  function renderAll(){
+    renderSummary();
+    renderJar();
+    renderLedger();
+    document.querySelectorAll(".currency-select option").forEach(o=>{
+      if(o.value === state.currency) o.selected = true;
+    });
+  }
+
+  /* ---------- Event wiring ---------- */
+
+  // type toggle
+  let currentType = "income";
+  document.querySelectorAll(".type-toggle button").forEach(btn=>{
+    btn.addEventListener("click", ()=>{
+      document.querySelectorAll(".type-toggle button").forEach(b=>b.classList.remove("active"));
+      btn.classList.add("active");
+      currentType = btn.dataset.type;
+      const isExpense = currentType === "expense";
+      document.getElementById("categoryRow").style.display = isExpense ? "grid" : "none";
+      document.getElementById("dateRowIncome").style.display = isExpense ? "none" : "grid";
+      document.getElementById("labelField").textContent = isExpense ? "What it was for" : "Source";
+      document.getElementById("txLabel").placeholder = isExpense ? "e.g. Groceries" : "e.g. Salary";
+      const submitBtn = document.getElementById("submitBtn");
+      submitBtn.textContent = isExpense ? "Add expense" : "Add money in";
+      submitBtn.className = "btn btn-block " + (isExpense ? "btn-rose" : "btn-forest");
+    });
+  });
+
+  document.getElementById("txDateIncome").value = today();
+  document.getElementById("txDate").value = today();
+
+  document.getElementById("txForm").addEventListener("submit", (e)=>{
+    e.preventDefault();
+    const label = document.getElementById("txLabel").value.trim();
+    const amount = parseFloat(document.getElementById("txAmount").value);
+    if(!label || !amount || amount <= 0) return;
+
+    const isExpense = currentType === "expense";
+    const date = isExpense ? document.getElementById("txDate").value : document.getElementById("txDateIncome").value;
+    const category = isExpense ? document.getElementById("txCategory").value : null;
+
+    state.transactions.push({
+      id: Date.now().toString(36) + Math.random().toString(36).slice(2,6),
+      type: currentType,
+      label, amount, category,
+      date: date || today()
+    });
+    save();
+    // jump the ledger view to the month of the entry just added
+    const d = new Date(date || today());
+    state.viewMonth = d.getMonth();
+    state.viewYear = d.getFullYear();
+    renderAll();
+    toast(isExpense ? "Expense added" : "Money in added");
+    document.getElementById("txLabel").value = "";
+    document.getElementById("txAmount").value = "";
+    document.getElementById("txLabel").focus();
+  });
+
+  document.getElementById("ledgerBody").addEventListener("click", (e)=>{
+    const delId = e.target.getAttribute("data-del");
+    if(delId){
+      state.transactions = state.transactions.filter(t=>t.id !== delId);
+      save();
+      renderAll();
+      toast("Entry deleted");
+    }
+  });
+
+  document.getElementById("prevMonth").addEventListener("click", ()=>{
+    state.viewMonth--;
+    if(state.viewMonth < 0){ state.viewMonth = 11; state.viewYear--; }
+    renderLedger();
+  });
+  document.getElementById("nextMonth").addEventListener("click", ()=>{
+    state.viewMonth++;
+    if(state.viewMonth > 11){ state.viewMonth = 0; state.viewYear++; }
+    renderLedger();
+  });
+  document.getElementById("clearMonthBtn").addEventListener("click", ()=>{
+    if(!confirm("Delete all entries shown for " + monthLabelText() + "? This can't be undone.")) return;
+    state.transactions = state.transactions.filter(t=>{
+      const d = new Date(t.date);
+      return !(d.getMonth() === state.viewMonth && d.getFullYear() === state.viewYear);
+    });
+    save();
+    renderAll();
+    toast("Month cleared");
+  });
+
+  // currency
+  document.getElementById("currencySelect").addEventListener("change", (e)=>{
+    state.currency = e.target.value;
+    save();
+    renderAll();
+  });
+
+  // savings jar
+  document.getElementById("editGoalBtn").addEventListener("click", ()=>{
+    document.getElementById("goalEdit").classList.toggle("open");
+  });
+  document.getElementById("saveGoalBtn").addEventListener("click", ()=>{
+    const name = document.getElementById("goalNameInput").value.trim();
+    const target = parseFloat(document.getElementById("goalTargetInput").value) || 0;
+    state.goal.name = name || "Savings jar";
+    state.goal.target = target;
+    save();
+    renderJar();
+    document.getElementById("goalEdit").classList.remove("open");
+    toast("Goal updated");
+  });
+  document.getElementById("addSavingsBtn").addEventListener("click", ()=>{
+    const income = state.transactions.filter(t=>t.type==="income").reduce((s,t)=>s+t.amount,0);
+    const expense = state.transactions.filter(t=>t.type==="expense").reduce((s,t)=>s+t.amount,0);
+    const available = income - expense - state.goal.saved;
+    const amtStr = prompt(`How much to move into savings?\n(Available to set aside: ${fmt(Math.max(0,available))})`);
+    if(amtStr === null) return;
+    const amt = parseFloat(amtStr);
+    if(!amt || amt <= 0) return;
+    if(amt > available){
+      if(!confirm("That's more than your current balance on hand. Add it anyway?")) return;
+    }
+    state.goal.saved += amt;
+    save();
+    renderAll();
+    toast("Added to savings");
+  });
+
+  // backup / restore
+  document.getElementById("exportBtn").addEventListener("click", ()=>{
+    const blob = new Blob([JSON.stringify(state, null, 2)], {type:"application/json"});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "ledger-and-jar-backup-" + today() + ".json";
+    a.click();
+    URL.revokeObjectURL(url);
+    toast("Backup downloaded");
+  });
+  document.getElementById("importBtn").addEventListener("click", ()=>{
+    document.getElementById("importFile").click();
+  });
+  document.getElementById("importFile").addEventListener("change", (e)=>{
+    const file = e.target.files[0];
+    if(!file) return;
+    const reader = new FileReader();
+    reader.onload = (ev)=>{
+      try{
+        const parsed = JSON.parse(ev.target.result);
+        if(!parsed.transactions) throw new Error("bad file");
+        state = Object.assign(state, parsed);
+        save();
+        renderAll();
+        toast("Backup restored");
+      }catch(err){
+        alert("That file doesn't look like a valid backup.");
+      }
+    };
+    reader.readAsText(file);
+    e.target.value = "";
+  });
+
+  // init
+  load();
+  renderAll();
+})();
+</script>
+
+<script>
+(function(){
+  "use strict";
+  const PIN_KEY = "ledgerAndJar.pinHash";
+  const DATA_KEY = "ledgerAndJar.v1";
+
+  // small non-cryptographic hash — good enough to avoid storing the PIN as
+  // plain text, this is a door lock for a shared phone, not a bank vault
+  function hash(str){
+    let h = 5381;
+    for(let i=0;i<str.length;i++){ h = ((h*33) ^ str.charCodeAt(i)) >>> 0; }
+    return h.toString(36);
+  }
+
+  const lockScreen = document.getElementById("lockScreen");
+  const pinInput = document.getElementById("pinInput");
+  const pinSubmit = document.getElementById("pinSubmit");
+  const pinError = document.getElementById("pinError");
+  const lockTitle = document.getElementById("lockTitle");
+  const lockSub = document.getElementById("lockSub");
+  const forgotWrap = document.getElementById("forgotWrap");
+  const forgotBtn = document.getElementById("forgotBtn");
+
+  const existingHash = localStorage.getItem(PIN_KEY);
+  const mode = existingHash ? "login" : "setup";
+
+  if(mode === "setup"){
+    lockTitle.textContent = "Create a PIN";
+    lockSub.textContent = "Set a 4+ digit PIN so only you can open this";
+    pinSubmit.textContent = "Set PIN";
+    forgotWrap.style.display = "none";
+  } else {
+    lockTitle.textContent = "Enter PIN";
+    lockSub.textContent = "This app is locked";
+    pinSubmit.textContent = "Unlock";
+    forgotWrap.style.display = "block";
+  }
+
+  pinInput.focus();
+
+  function shake(){
+    pinInput.style.transition = "transform .08s";
+    let n = 0;
+    const iv = setInterval(()=>{
+      n++;
+      pinInput.style.transform = n % 2 === 0 ? "translateX(0)" : "translateX(8px)";
+      if(n > 4){ clearInterval(iv); pinInput.style.transform = "translateX(0)"; }
+    }, 40);
+  }
+
+  function submit(){
+    const val = pinInput.value.trim();
+    if(mode === "setup"){
+      if(val.length < 4){
+        pinError.textContent = "Use at least 4 digits";
+        shake();
+        return;
+      }
+      localStorage.setItem(PIN_KEY, hash(val));
+      lockScreen.classList.add("hidden");
+    } else {
+      if(hash(val) === existingHash){
+        lockScreen.classList.add("hidden");
+      } else {
+        pinError.textContent = "Incorrect PIN, try again";
+        pinInput.value = "";
+        shake();
+      }
+    }
+  }
+
+  pinSubmit.addEventListener("click", submit);
+  pinInput.addEventListener("keydown", (e)=>{
+    if(e.key === "Enter") submit();
+  });
+
+  forgotBtn.addEventListener("click", ()=>{
+    if(confirm("This erases the PIN and all saved data on this device so you can start fresh. Continue?")){
+      localStorage.removeItem(PIN_KEY);
+      localStorage.removeItem(DATA_KEY);
+      location.reload();
+    }
+  });
+})();
+</script>
+</body>
+</html>
